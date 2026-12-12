@@ -1,0 +1,5 @@
+evt02.db
+test_evt02.db
+__pycache__/
+.venv/
+*.pyc

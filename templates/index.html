@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>合作资源与权益 · 线下活动管理系统</title>
+<style>
+  :root{--bg:#fffaf3;--card:#ffffff;--ink:#2f2a24;--sub:#7a6f63;--line:#efe3d4;
+        --amber:#e08a2e;--amber-soft:#fdf1e2;--green:#3f8f5f;--green-soft:#eaf5ee;
+        --red:#c0563f;--red-soft:#fbebe7;--blue:#3f6f9f;--blue-soft:#ebf1f8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:26px 34px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fff7ec,#fffaf3)}
+  h1{margin:0 0 4px;font-size:21px;letter-spacing:.3px}
+  .sub{color:var(--sub);font-size:13px}
+  main{padding:22px 34px 44px;max-width:1180px}
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:26px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+        box-shadow:0 1px 2px rgba(120,90,60,.04)}
+  .card b{display:block;font-size:26px;line-height:1.2;font-weight:650}
+  .card span{color:var(--sub);font-size:12px}
+  .card.warn b{color:var(--red)}
+  h2{font-size:15px;margin:26px 0 10px;padding-left:9px;border-left:3px solid var(--amber)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #f6ece0;vertical-align:top;font-size:13px}
+  th{background:var(--amber-soft);color:#8a6127;font-weight:600;font-size:12px;letter-spacing:.4px}
+  tr:last-child td{border-bottom:none}
+  .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;white-space:nowrap}
+  .p-pending{background:var(--amber-soft);color:#9a6b1f}
+  .p-partial{background:var(--blue-soft);color:var(--blue)}
+  .p-to_accept{background:#f6eefb;color:#7a4f9c}
+  .p-accepted{background:var(--green-soft);color:var(--green)}
+  .p-cancelled{background:var(--red-soft);color:var(--red)}
+  .dir{font-size:12px;color:var(--sub)}
+  .dir.r{color:var(--amber)}
+  .dir.p{color:var(--blue)}
+  .mono{font-variant-numeric:tabular-nums}
+  .foot{margin-top:26px;color:var(--sub);font-size:12px}
+  .bar{height:7px;background:#f3e7d8;border-radius:99px;overflow:hidden;margin-top:5px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#e9a95a,#e08a2e)}
+</style>
+</head>
+<body>
+<header>
+  <h1>合作资源与权益 · EVT-02</h1>
+  <div class="sub">线下活动管理系统 / 单场合作 P0 · 年度协议与费用台账 P1 ｜ 演示数据全部虚构</div>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <h2>权益明细（履约项）· 按方向与到期日</h2>
+  <table>
+    <thead><tr><th>合作方 / 类型</th><th>方向</th><th>约定</th><th>已交付</th><th>状态</th><th>约定日期</th><th>凭证</th></tr></thead>
+    <tbody id="benefits"></tbody>
+  </table>
+
+  <h2>年度协议 · 总量 / 已分配 / 剩余</h2>
+  <table>
+    <thead><tr><th>机构</th><th>约定总量</th><th>已分配</th><th>剩余</th><th>分配明细</th><th>分期收款（约定 / 实收）</th></tr></thead>
+    <tbody id="agreements"></tbody>
+  </table>
+
+  <div class="foot" id="foot"></div>
+</main>
+<script>
+const DIR = {receivable:'我方待收', payable:'我方待交'};
+const ST = {pending:'待交付', partial:'部分交付', to_accept:'待验收', accepted:'已验收', cancelled:'已取消'};
+const money = c => (c/100).toLocaleString('zh-CN',{minimumFractionDigits:2});
+
+async function j(u){ const r = await fetch(u); return r.json(); }
+
+(async () => {
+  const s = await j('/api/summary');
+  const f = await j('/api/follow-ups?horizon_days=7');
+  document.getElementById('cards').innerHTML = [
+    ['合作记录', s.cooperations, '已确认 ' + s.cooperations_confirmed],
+    ['我方待收', s.receivable_count, '条权益'],
+    ['我方待交', s.payable_count, '条权益'],
+    ['待兑现权益', s.pending_benefit_count, '含部分交付'],
+    ['逾期事项', s.overdue_count, '已逾期 / 7 天内到期 ' + f.upcoming.length, true],
+  ].map(([k,v,sub,warn]) => `<div class="card${warn?' warn':''}"><b>${v}</b><span>${k} · ${sub}</span></div>`).join('');
+
+  const bs = await j('/api/benefits');
+  document.getElementById('benefits').innerHTML = bs.map(b => {
+    const vou = (b.deliveries||[]).map(d => d.voucher_url ? '<a href="'+d.voucher_url+'">外链</a>'
+      : d.asset_version_id ? '素材 '+d.asset_version_id : '回执 '+d.post_receipt_id).join(' / ') || '—';
+    const state = b.label ? `<span class="pill p-partial">${b.label}</span>`
+      : `<span class="pill p-${b.state}">${ST[b.state]||b.state}</span>`;
+    return `<tr><td><b>${b.provider}</b><br><span class="dir">${b.btype} · 执行 ${b.executor}</span></td>
+      <td><span class="dir ${b.direction==='receivable'?'r':'p'}">${DIR[b.direction]}</span></td>
+      <td class="mono">${b.qty} ${b.unit}</td><td class="mono">${b.delivered}</td>
+      <td>${state}</td><td class="mono">${b.due_date}</td><td>${vou}</td></tr>`;
+  }).join('');
+
+  const as = await j('/api/agreements');
+  document.getElementById('agreements').innerHTML = as.map(a => {
+    const pct = a.total_qty ? Math.round(a.allocated_qty/a.total_qty*100) : 0;
+    const alloc = (a.allocations||[]).map(x => `${x.event_id.slice(-4)} ${x.qty}${x.state!=='active'?'('+x.state+')':''}`).join('<br>');
+    const rc = (a.receivables||[]).map(r => `第${r.stage_no}期 ${r.due_amount!=null?money(r.due_amount):'***'} / ${r.paid_amount!=null?money(r.paid_amount):'***'}`).join('<br>') || '—';
+    return `<tr><td>${a.org_id}</td><td class="mono">${a.total_qty}<div class="bar"><i style="width:${pct}%"></i></div></td>
+      <td class="mono">${a.allocated_qty}</td><td class="mono">${a.remaining_qty}</td>
+      <td>${alloc}</td><td class="mono">${rc}</td></tr>`;
+  }).join('');
+
+  document.getElementById('foot').textContent =
+    '汇总接口 /api/summary 与 /api/follow-ups 为 EVT-01 总表对接点；金额字段经 EVT-09 字段授权桩（X-Field-Auth: none 时不返回）。';
+})();
+</script>
+</body>
+</html>
